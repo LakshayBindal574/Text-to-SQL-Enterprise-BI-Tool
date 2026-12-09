@@ -1,0 +1,19 @@
+# Build output
+/target/
+/build/
+/out/
+
+# IDE settings
+.idea/
+.vscode/*
+!.vscode/settings.json
+*.iml
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Operating system and logs
+.DS_Store
+*.log
