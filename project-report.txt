@@ -1,156 +1,30 @@
 TEXT-TO-SQL ENTERPRISE BI TOOL
-Project Report
+Implementation Summary
 
-1. ABSTRACT
+The project is a Django web application that converts natural-language analytics
+questions into read-only SQLite queries. The browser workspace provides a query
+screen, schema catalog, health page, generated SQL display, tabular results, and
+an automatically drawn chart.
 
-The Text-to-SQL Enterprise BI Tool, presented in the interface as Querycraft, is a web application that lets users explore business data by asking questions in plain English. It uses database schema information and, when configured, Groq's hosted language model to generate SQL. Before execution, the application checks that the SQL is a single read-only SELECT statement, then runs it against a sample H2 database and presents the results in the browser.
+Technology:
+- Python and Django
+- SQLite with Django migrations and seeded sample customers/orders
+- SQLGlot SQLite SQL parsing and read-only validation
+- Optional Groq chat-completions API for general SQL generation
+- HTML, CSS, and vanilla JavaScript
 
-The project demonstrates the main stages of a natural-language analytics workflow: schema discovery, SQL generation, query validation, database execution, and result presentation. It is intended for demonstration and learning rather than direct use with sensitive or production data.
+The API exposes GET /api/health, GET /api/schema, and POST /api/query.
+Generated SQL must parse as one SELECT statement. Execution enables SQLite
+query-only mode, has a 15-second timeout, and caps returned rows at 200.
+Groq receives the question and schema when used; result rows are not sent to it.
+The browser-only demo sign-in is not authentication.
 
-2. INTRODUCTION AND PROBLEM STATEMENT
+Set GROQ_API_KEY in .env to enable general model-generated SQL. Start with:
 
-Relational databases store information in tables, but extracting useful insights often requires users to understand SQL and the database schema. This can make routine analytics inaccessible to people who are less familiar with database queries.
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver 8080
 
-This project provides a browser-based interface where users can ask questions conversationally. The application uses the available schema to generate a query, applies safety checks, executes the query, and displays both the generated SQL and its results.
+Run tests with:
 
-3. PROJECT OBJECTIVES
-
-- Provide a simple interface for submitting business questions in natural language.
-- Discover and display database tables, columns, keys, and relationships.
-- Generate SQL using Groq when an API key is configured.
-- Support common sample questions with built-in SQL in demo mode.
-- Validate generated SQL before executing it.
-- Limit query execution time and returned rows.
-- Provide application, database, and model-configuration health information.
-
-4. TECHNOLOGY STACK
-
-- Programming language: Java 17 or newer
-- Backend framework: Spring Boot 3.4.5
-- Web layer: Spring Web and embedded Apache Tomcat
-- Database: H2 in-memory relational database
-- Database access: Spring JDBC
-- SQL validation: JSqlParser 4.9
-- AI integration: Groq chat-completions API
-- Frontend: HTML, CSS, and vanilla JavaScript
-- Build system: Maven, with the project Maven wrapper
-- Testing: Spring Boot Test and JUnit-based tests
-
-5. SYSTEM ARCHITECTURE
-
-The project uses a straightforward web application architecture:
-
-1. Browser interface: Users sign in to the demo UI, navigate the application pages, submit questions, and inspect results.
-2. Spring Boot controllers: Handle the web routes and API requests.
-3. Application services: Discover schema, generate or select SQL, validate it, and execute queries.
-4. H2 database: Provides the local sample data.
-5. Groq API: Optionally generates SQL from a question and schema when configured.
-
-Key backend components:
-
-- ApiController serves health, schema, and query API endpoints.
-- SchemaService reads database metadata and formats schema context.
-- GroqService calls Groq when configured and supplies built-in SQL for supported demo questions.
-- SqlSafetyService parses generated SQL and enforces the read-query restrictions.
-- QueryService coordinates query generation and safe database execution.
-
-6. DATABASE AND SAMPLE DATA
-
-The database schema and seed records are defined in:
-- src/main/resources/schema.sql
-- src/main/resources/data.sql
-
-The current seed contains 5 named business customers and 10 orders:
-
-Customers table:
-- cust_id: customer identifier and primary key
-- company_name: business customer name
-- region: customer region
-- created_at: customer creation date
-
-Orders table:
-- order_id: order identifier and primary key
-- cust_id: customer identifier, referencing customers.cust_id
-- order_date: date of order
-- net_amt: order amount
-- status: order status
-
-The sample data includes regions, order dates, dollar amounts, and PAID, PENDING, or CANCELLED statuses. Because H2 is configured as an in-memory database, the data is recreated when the application restarts.
-
-7. MAIN APPLICATION FEATURES
-
-Ask your data:
-Users can enter a question and review the generated SQL and returned rows. The result view includes column names, row count, model name, and a truncation indicator if the result exceeds the configured limit. Example questions are available in the interface.
-
-Data schema:
-The schema page reads database metadata and displays tables and fields, column types, primary keys, and foreign-key relationships. Users can search the schema catalog.
-
-System health:
-The health page reports application and database status, whether a Groq API key is configured, and the active model. It does not expose the API key or verify Groq account quota.
-
-Demo sign-in:
-The frontend includes a demonstration sign-in screen. Its credentials and session behavior are implemented in browser code, so it is only a UI demonstration and is not real authentication.
-
-8. QUERY PROCESSING WORKFLOW
-
-1. The user submits a question through the browser.
-2. The backend validates the request. The question must be non-empty and no longer than 1,000 characters.
-3. SchemaService reads the schema and relationship metadata.
-4. For common sample questions, the application can use built-in SQL. Otherwise, when Groq is configured, the question and schema are sent to the Groq API for SQL generation.
-5. SqlSafetyService parses the SQL and checks that it is exactly one SELECT statement without disallowed data-changing or locking operations.
-6. QueryService runs the query using JDBC with a 15-second query timeout and a maximum of 200 returned rows.
-7. The API returns the original question, SQL, result columns, rows, row count, truncation status, and model name.
-
-The API response contains query results for the browser, but result rows are not sent to Groq as part of SQL generation.
-
-9. API ENDPOINTS
-
-- GET /api/health: Returns application and database health and Groq-configuration status.
-- GET /api/schema: Returns discovered tables, columns, keys, and relationships.
-- POST /api/query: Generates or selects SQL, validates it, and executes the query.
-- GET /schema: Opens the schema page.
-- GET /health: Opens the system health page.
-- GET /: Opens the main application interface.
-
-Example request to POST /api/query:
-
-{
-  "question": "Which customers spent more than $500 in total?"
-}
-
-10. CONFIGURATION AND RUNNING LOCALLY
-
-The application can use a GROQ_API_KEY supplied in the project-root .env file or as an environment variable. Do not commit or share the key. The default Groq model is openai/gpt-oss-20b; GROQ_MODEL can override it, and PORT can change the web server port.
-
-To run locally from the project directory:
-
-./mvnw spring-boot:run
-
-Then open http://localhost:8080. If port 8080 is already occupied, use another port:
-
-PORT=8081 ./mvnw spring-boot:run
-
-The demonstration sign-in credentials are demo@querycraft.local and demo1234.
-
-11. SAFETY, PRIVACY, AND LIMITATIONS
-
-- The application only allows one parsed SELECT query and rejects several data-changing operations and locking clauses.
-- Query execution has a 15-second timeout and a 200-row cap.
-- These checks are guardrails, not a substitute for database permissions. Production use should connect with a database account restricted to read-only access.
-- Groq receives the user's question and database schema when generating SQL. Review data-handling requirements before connecting the app to real or sensitive data.
-- The demo sign-in is not authentication; API routes are not protected.
-- The H2 database is temporary and is not persistent storage.
-- Built-in SQL applies only to common sample questions; general natural-language generation requires a valid Groq configuration.
-- Groq is a hosted service, so the application is not an offline inference system.
-
-12. TESTING
-
-The test suite covers application startup, seeded schema and foreign-key metadata, query execution, page routing, SQL-safety checks, and Groq request handling. After restoring the original sample dataset, the full suite completed with 12 tests passing.
-
-Run the suite with:
-
-./mvnw test
-
-13. CONCLUSION
-
-The Text-to-SQL Enterprise BI Tool demonstrates how natural-language questions can be connected to relational data through schema discovery, SQL generation, safety validation, and query execution. Its sample database makes the workflow easy to try locally, while the Groq integration provides broader query generation when configured. The project is suitable for demonstrations and prototyping; it would need proper authentication, database permissions, and production-grade data-handling controls before being used with sensitive business data.
+python manage.py test

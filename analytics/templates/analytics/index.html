@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+    {% load static %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101923">
+    <title>Querycraft | Text-to-SQL BI</title>
+    <link rel="stylesheet" href="{% static 'analytics/styles.css' %}">
+    <script src="{% static 'analytics/app.js' %}" defer></script>
+</head>
+<body>
+<main id="login-screen" class="login-shell">
+    <section class="login-story" aria-label="About Querycraft">
+        <a class="brand login-brand" href="/" aria-label="Querycraft home">
+            <span class="brand-mark">Q</span>
+            <span>querycraft<span class="brand-dot">.</span></span>
+        </a>
+        <div class="login-story-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR DATA, IN PLAIN ENGLISH</div>
+            <h1>Better questions.<br><span>Clearer answers.</span></h1>
+            <p>Explore your business data with thoughtful, schema-aware analytics.</p>
+        </div>
+        <div class="login-story-foot">TEXT-TO-SQL ANALYTICS <span>·</span> POWERED BY GROQ</div>
+    </section>
+    <section class="login-side">
+        <form id="login-form" class="login-card" method="post" action="/">
+            <div class="login-card-mark">Q</div>
+            <div class="login-eyebrow">WELCOME BACK</div>
+            <h2>Sign in to Querycraft</h2>
+            <p class="login-description">Use the demo account to explore the analytics workspace.</p>
+
+            <label for="login-email">Email address</label>
+            <input id="login-email" name="email" type="email" autocomplete="username"
+                   value="demo@querycraft.local" required>
+
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password"
+                   value="demo1234" required>
+
+            <p class="demo-credentials">Demo credentials are prefilled for you.</p>
+            <button class="login-button" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+            <p id="login-error" class="login-error hidden" role="alert"></p>
+            <p class="demo-warning">Demo sign-in only. This does not secure the API or protect data; do not use with sensitive information.</p>
+        </form>
+        <p class="login-footer">© 2026 Querycraft · Analytics workspace</p>
+    </section>
+</main>
+
+<div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Querycraft home">
+            <span class="brand-mark">Q</span>
+            <span>querycraft<span class="brand-dot">.</span></span>
+        </a>
+        <div class="sidebar-label">WORKSPACE</div>
+        <button class="nav-item active" type="button" data-page="query"><span class="nav-icon">⌘</span> Ask your data</button>
+        <button class="nav-item" type="button" data-page="schema"><span class="nav-icon">▦</span> Data schema</button>
+        <button class="nav-item" type="button" data-page="health"><span class="nav-icon">◉</span> System health</button>
+        <div class="sidebar-label schema-heading">DATA SOURCE <span class="live-dot"></span></div>
+        <p class="source-name"><span class="database-icon">▤</span> Analytics demo</p>
+        <div id="schema-list" class="schema-list" aria-live="polite">
+            <p class="muted small">Loading schema…</p>
+        </div>
+        <div class="sidebar-bottom">
+            <span class="status-indicator"></span>
+            <span>Connected to sample database</span>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div class="breadcrumb">Workspace <span>/</span> <strong id="page-breadcrumb">Ask your data</strong></div>
+            <div class="topbar-right">
+                <span class="model-badge"><span class="model-spark">✦</span> Groq · GPT-OSS 20B</span>
+                <span class="avatar" aria-label="Demo user">DE</span>
+                <button id="logout-button" class="logout-button" type="button">Sign out</button>
+            </div>
+        </header>
+
+        <section id="query-page" class="workspace workspace-page">
+            <div class="intro">
+                <div class="eyebrow"><span class="eyebrow-line"></span> TEXT-TO-SQL WORKSPACE</div>
+                <h1>Good data starts<br>with a <span>good question.</span></h1>
+                <p>Ask in plain English. Get a safe, schema-aware query and live results.</p>
+            </div>
+
+            <form id="query-form" class="query-card">
+                {% csrf_token %}
+                <label for="question">What would you like to know?</label>
+                <textarea id="question" name="question" maxlength="1000" rows="3"
+                          placeholder="e.g. Which customers spent more than $500 in total?"></textarea>
+                <div class="query-footer">
+                    <span class="privacy-note"><span class="privacy-icon">ⓘ</span> Question and schema are sent to Groq for SQL generation.</span>
+                    <button id="submit-button" type="submit">
+                        <span id="button-label">Generate &amp; run</span><span class="button-arrow">↗</span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="examples">
+                <span class="examples-label">TRY ASKING</span>
+                <button type="button" class="example-chip" data-question="Which customers spent more than $500 in total?">Top customer spend</button>
+                <button type="button" class="example-chip" data-question="How many orders are there by region?">Orders by region</button>
+            </div>
+
+            <section id="error-panel" class="error-panel hidden" role="alert"></section>
+            <section id="result-panel" class="result-panel hidden" aria-live="polite">
+                <div class="result-heading">
+                    <div>
+                        <div class="result-kicker">QUERY RESULTS</div>
+                        <h2 id="result-title">Your answer</h2>
+                    </div>
+                    <span id="row-count" class="row-count"></span>
+                </div>
+                <div id="chart-container" class="chart-container hidden"></div>
+                <details class="sql-details" open>
+                    <summary><span class="code-icon">{ }</span> Generated SQL <span class="safe-label">READ-ONLY VERIFIED</span></summary>
+                    <pre><code id="sql-output"></code></pre>
+                </details>
+                <div class="table-wrap">
+                    <table>
+                        <thead id="table-head"></thead>
+                        <tbody id="table-body"></tbody>
+                    </table>
+                    <div id="empty-results" class="empty-results hidden">No rows matched this question.</div>
+                </div>
+                <p id="truncated-note" class="truncated-note hidden">Showing the first 200 rows for safety.</p>
+            </section>
+            <footer class="workspace-footer">Built for thoughtful analytics <span>·</span> Queries are validated as read-only before execution</footer>
+        </section>
+
+        <section id="schema-page" class="workspace workspace-page hidden">
+            <div class="page-heading">
+                <div class="eyebrow"><span class="eyebrow-line"></span> DATA CATALOG</div>
+                <div class="page-heading-row">
+                    <div>
+                        <h1>Know your <span>data.</span></h1>
+                        <p>Explore available tables, fields, and relationships in this workspace.</p>
+                    </div>
+                    <button id="refresh-schema" class="secondary-button" type="button">Refresh schema</button>
+                </div>
+            </div>
+            <div id="schema-error" class="error-panel hidden" role="alert"></div>
+            <div id="schema-summary" class="summary-grid" aria-live="polite">
+                <article class="summary-card"><span class="summary-label">TABLES</span><strong id="schema-table-count">—</strong><span>available tables</span></article>
+                <article class="summary-card"><span class="summary-label">COLUMNS</span><strong id="schema-column-count">—</strong><span>discovered fields</span></article>
+                <article class="summary-card"><span class="summary-label">RELATIONSHIPS</span><strong id="schema-relation-count">—</strong><span>foreign-key links</span></article>
+            </div>
+            <div class="catalog-toolbar">
+                <div>
+                    <h2>Tables &amp; fields</h2>
+                    <p>Column types and key information are read directly from the database.</p>
+                </div>
+                <label class="search-box" for="schema-search"><span aria-hidden="true">⌕</span>
+                    <input id="schema-search" type="search" placeholder="Search tables or columns">
+                </label>
+            </div>
+            <div id="schema-catalog" class="schema-catalog" aria-live="polite">
+                <div class="loading-card">Loading database schema…</div>
+            </div>
+            <section id="relationships-panel" class="relationships-panel hidden">
+                <div class="catalog-toolbar">
+                    <div>
+                        <h2>Relationships</h2>
+                        <p>Foreign keys that connect tables for safe joins.</p>
+                    </div>
+                </div>
+                <div id="relationships-list" class="relationships-list"></div>
+            </section>
+            <footer class="workspace-footer">Schema metadata comes from the connected database</footer>
+        </section>
+
+        <section id="health-page" class="workspace workspace-page hidden">
+            <div class="page-heading">
+                <div class="eyebrow"><span class="eyebrow-line"></span> SYSTEM STATUS</div>
+                <div class="page-heading-row">
+                    <div>
+                        <h1>Everything in <span>view.</span></h1>
+                        <p>Check that the application, database, and Groq configuration are ready.</p>
+                    </div>
+                    <button id="refresh-health" class="secondary-button" type="button">Run checks again</button>
+                </div>
+            </div>
+            <div id="health-overall" class="health-overall" aria-live="polite">
+                <span class="health-indicator loading"></span>
+                <div>
+                    <strong id="health-overall-title">Checking services…</strong>
+                    <span id="health-overall-detail">Connecting to application health checks</span>
+                </div>
+            </div>
+            <div class="health-grid">
+                <article class="health-card">
+                    <div class="health-card-icon">⌘</div>
+                    <div class="health-card-copy"><span>APPLICATION</span><strong id="health-app-status">Checking…</strong><p id="health-app-detail">Checking application endpoint</p></div>
+                    <span id="health-app-indicator" class="health-indicator loading"></span>
+                </article>
+                <article class="health-card">
+                    <div class="health-card-icon">▤</div>
+                    <div class="health-card-copy"><span>DATABASE</span><strong id="health-db-status">Checking…</strong><p id="health-db-detail">Checking schema metadata</p></div>
+                    <span id="health-db-indicator" class="health-indicator loading"></span>
+                </article>
+                <article class="health-card">
+                    <div class="health-card-icon">✦</div>
+                    <div class="health-card-copy"><span>GROQ AI</span><strong id="health-groq-status">Checking…</strong><p id="health-groq-detail">Checking model configuration</p></div>
+                    <span id="health-groq-indicator" class="health-indicator loading"></span>
+                </article>
+            </div>
+            <div class="health-info-card">
+                <div>
+                    <span class="summary-label">ACTIVE MODEL</span>
+                    <strong id="health-model">—</strong>
+                    <p>The configured model is used to translate questions into read-only SQL.</p>
+                </div>
+                <div>
+                    <span class="summary-label">LAST CHECK</span>
+                    <strong id="health-checked-at">—</strong>
+                    <p>Checks run in your browser when this page opens or you refresh.</p>
+                </div>
+            </div>
+            <div class="api-reference">
+                <div><span class="summary-label">HEALTH API</span><a href="/api/health" target="_blank" rel="noreferrer">GET /api/health ↗</a></div>
+                <div><span class="summary-label">SCHEMA API</span><a href="/api/schema" target="_blank" rel="noreferrer">GET /api/schema ↗</a></div>
+            </div>
+            <footer class="workspace-footer">Health status does not verify Groq account quota or make a paid/free-tier availability guarantee</footer>
+        </section>
+    </main>
+</div>
+</body>
+</html>

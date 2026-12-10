@@ -1,7 +1,12 @@
-# Build output
-/target/
-/build/
-/out/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+db.sqlite3
+analytics.sqlite3
+staticfiles/
+target/
 
 # IDE settings
 .idea/
